@@ -41,3 +41,19 @@ def test_closed_loop_converges():
         u = pid.update(1.0, speed, dt)
         speed += (u - speed) * dt
     assert speed == pytest.approx(1.0, abs=0.02)
+
+
+def test_anti_windup_limits_integral():
+    """Saat saturasi lama, integral tidak boleh menumpuk (windup)."""
+    with_aw = PID(kp=1.0, ki=1.0, kd=0.0, out_min=-1.0, out_max=1.0)
+    no_aw = PID(kp=1.0, ki=1.0, kd=0.0, out_min=-1.0, out_max=1.0,
+                anti_windup=False)
+    for _ in range(100):  # error besar terus-menerus -> saturasi
+        with_aw.update(10.0, 0.0, 0.1)
+        no_aw.update(10.0, 0.0, 0.1)
+    assert with_aw._integral < 1.0
+    assert no_aw._integral > 50.0
+
+    # Setelah setpoint dibalik, versi anti-windup langsung merespons
+    assert with_aw.update(-10.0, 0.0, 0.1) == -1.0
+    assert no_aw.update(-10.0, 0.0, 0.1) == 1.0
