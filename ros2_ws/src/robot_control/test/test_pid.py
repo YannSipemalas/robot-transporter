@@ -51,9 +51,26 @@ def test_anti_windup_limits_integral():
     for _ in range(100):  # error besar terus-menerus -> saturasi
         with_aw.update(10.0, 0.0, 0.1)
         no_aw.update(10.0, 0.0, 0.1)
-    assert with_aw._integral < 1.0
-    assert no_aw._integral > 50.0
+    assert with_aw.integral < 1.0
+    assert no_aw.integral > 50.0
 
     # Setelah setpoint dibalik, versi anti-windup langsung merespons
     assert with_aw.update(-10.0, 0.0, 0.1) == -1.0
     assert no_aw.update(-10.0, 0.0, 0.1) == 1.0
+
+
+def test_invalid_limits_raise():
+    with pytest.raises(ValueError):
+        PID(1.0, 0.0, 0.0, out_min=1.0, out_max=-1.0)
+
+
+def test_negative_gain_raises():
+    with pytest.raises(ValueError):
+        PID(-1.0, 0.0, 0.0)
+
+
+def test_no_derivative_kick_on_setpoint_change():
+    pid = PID(kp=0.0, ki=0.0, kd=1.0)
+    pid.update(0.0, 0.0, 0.1)
+    # setpoint melompat, measurement tetap -> derivatif tetap nol
+    assert pid.update(10.0, 0.0, 0.1) == pytest.approx(0.0)
